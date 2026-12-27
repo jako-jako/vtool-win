@@ -1,0 +1,16 @@
+-nostdlib+ -langversion:14 -unsafe+ -nullable:enable -optimize+ -debug:embedded -utf8output
+-r:mscorlib.dll
+-r:System.dll
+-r:System.Core.dll
+-r:System.Drawing.dll
+-r:System.Windows.Forms.dll
+-r:System.Runtime.dll
+-r:System.Runtime.WindowsRuntime.dll
+-r:System.Runtime.InteropServices.WindowsRuntime.dll
+-r:System.Threading.Tasks.dll
+-r:Windows.Foundation.winmd
+-r:Windows.Media.winmd
+-r:Windows.Storage.winmd
+-r:Windows.UI.winmd
+-r:Windows.Graphics.winmd
+-r:Windows.Security.winmd
