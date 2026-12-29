@@ -57,6 +57,60 @@ Start-Process 'C:\tools\vtool.exe' -ArgumentList 'record out.mp4 --time 0:30'
 
 `--active` では、ウィンドウを動かすと録画範囲も付いていきます。動画のサイズは開始時のままです。ウィンドウを閉じると録画が終わります。手前に別のウィンドウが重なると、それも映ります。既存ファイルの上書きには `-y` を付けます。
 
+## 操作を録画しながら字幕を作る
+
+PowerShellでマウス操作などを自動化している場合は、操作の直前に `Say '字幕'` を書いておくと、その時刻から字幕ファイル (SRT) を作れます。次のスクリプトは、録画、字幕ファイルの作成、焼き込みを続けて行います。
+
+```powershell
+$vtool = 'C:\tools\vtool.exe'
+$dir = 'C:\Videos'
+$offset = 0.0   # 字幕が遅いときは -0.3、早いときは 0.3 のように調整する (秒)
+
+$script:cues = @()
+function Say($text) { $script:cues += [pscustomobject]@{ At = $clock.Elapsed.TotalSeconds + $offset; Text = $text } }
+function T($sec) { [TimeSpan]::FromSeconds([Math]::Max(0, $sec)).ToString('hh\:mm\:ss\,fff') }
+
+# 録画を始め、始まるまで待つ
+Start-Process $vtool -ArgumentList "record `"$dir\raw.mp4`" --monitor 1 -y" -WindowStyle Hidden
+$h = $null; $wait = [Diagnostics.Stopwatch]::StartNew()
+while (-not [Threading.EventWaitHandle]::TryOpenExisting('Local\vtool-record-stop', [ref]$h)) {
+    if ($wait.Elapsed.TotalSeconds -gt 10) { throw '録画を開始できませんでした' }
+    Start-Sleep -Milliseconds 50
+}
+$h.Dispose()
+$clock = [Diagnostics.Stopwatch]::StartNew()
+
+try {
+    # ---- ここにマウス操作を書く ----
+    Say 'ログイン画面を開きます'
+    Start-Sleep 3
+    Say '検索ボタンを押します'
+    Start-Sleep 3
+    Say ''   # 字幕を消す
+    Start-Sleep 1
+    # --------------------------------
+} finally {
+    $end = $clock.Elapsed.TotalSeconds + $offset
+    & $vtool stop   # 操作が途中で失敗しても録画を止める
+}
+
+# 字幕ファイルを作り、焼き込む
+$n = 0
+$srt = for ($i = 0; $i -lt $cues.Count; $i++) {
+    if (-not $cues[$i].Text) { continue }
+    $to = if ($i + 1 -lt $cues.Count) { $cues[$i + 1].At } else { $end }
+    $n++; "$n"; "$(T $cues[$i].At) --> $(T $to)"; $cues[$i].Text; ''
+}
+$srt | Set-Content "$dir\captions.srt" -Encoding UTF8
+& $vtool subs "$dir\raw.mp4" "$dir\captions.srt" "$dir\final.mp4" -y
+```
+
+- 字幕は、次の `Say` まで表示されます
+- 文言だけを直すときは、`captions.srt` を編集して最後の `subs` の行だけを実行します。録画し直す必要はありません
+- スクリプトは「UTF-8 (BOM付き)」で保存し、PowerShell ISE ではなく通常のPowerShellで実行してください。BOMがないと、Windows PowerShell 5.1 では日本語が文字化けします
+- `-y` を付けているので、同じ名前の動画は上書きされます
+- 途中で `vtool pause` を使うと、字幕の時刻がずれます
+
 ## 制限
 
 - 録画に音声は入りません
