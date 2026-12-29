@@ -309,16 +309,17 @@ internal sealed class GuiForm : Form
         try
         {
             _args = _builders[Math.Max(0, _tabs.SelectedIndex)](); // 表示前は -1
-            // 録画中の操作は何も表示せずすぐ終わるので、ISEの中でもそのまま実行できる
-            bool window = _ise.Checked && _args[0] is not ("pause" or "resume" or "stop");
-            Enable(window, _hidden);
-            bool hidden = window && _hidden.Checked;
-            _command.Text = window ? CommandLine.ForIse(Exe, _args, hidden)
-                : _cmd.Checked ? CommandLine.ForCmd(Exe, _args)
-                : CommandLine.ForPowerShell(Exe, _args);
-            if (_running == null) Status(!hidden ? "" : _args[0] == "record"
-                ? "失敗しても表示されません。録画は「録画中の操作」の停止コマンドで止めます。"
-                : "失敗しても表示されません。保存先のファイルで確認してください。");
+            Enable(_ise.Checked, _hidden);
+            bool hidden = _ise.Checked && _hidden.Checked;
+            _command.Text = _powerShell.Checked ? CommandLine.ForPowerShell(Exe, _args)
+                : _ise.Checked ? CommandLine.ForIse(Exe, _args, hidden)
+                : CommandLine.ForCmd(Exe, _args);
+            if (_running == null) Status(!hidden ? "" : _args[0] switch
+            {
+                "record" => "失敗しても表示されません。録画は「録画中の操作」の停止コマンドで止めます。",
+                "pause" or "resume" or "stop" => "失敗しても表示されません。",
+                _ => "失敗しても表示されません。保存先のファイルで確認してください。",
+            });
         }
         catch (ToolException e)
         {
