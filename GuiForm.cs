@@ -14,6 +14,8 @@ internal sealed class GuiForm : Form
     readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
     readonly List<Func<List<string>>> _builders = [];
     readonly RadioButton _powerShell = new() { Text = "PowerShell用", AutoSize = true, Checked = true };
+    readonly RadioButton _ise = new() { Text = "PowerShell ISE用", AutoSize = true };
+    readonly CheckBox _hidden = new() { Text = "黒い画面を隠す", AutoSize = true };
     readonly RadioButton _cmd = new() { Text = "コマンドプロンプト用", AutoSize = true };
     readonly TextBox _command = new() { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BackColor = SystemColors.Window };
     readonly Label _status = new() { AutoSize = true, Anchor = AnchorStyles.Left };
@@ -45,6 +47,7 @@ internal sealed class GuiForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         RecordPage();
+        ControlPage();
         CutPage();
         ConcatPage();
         SplitPage();
@@ -53,7 +56,7 @@ internal sealed class GuiForm : Form
         foreach (TabPage page in _tabs.TabPages) ((TableLayoutPanel)page.Controls[0]).RowCount++;
 
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        buttons.Controls.AddRange([_powerShell, _cmd, _copy, _run]);
+        buttons.Controls.AddRange([_powerShell, _ise, _hidden, _cmd, _copy, _run]);
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(8) };
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -72,6 +75,8 @@ internal sealed class GuiForm : Form
         _tabs.SelectedIndexChanged += (_, _) => UpdateCommand();
         Watch(_tabs);
         _powerShell.CheckedChanged += (_, _) => UpdateCommand();
+        _ise.CheckedChanged += (_, _) => UpdateCommand();
+        _hidden.CheckedChanged += (_, _) => UpdateCommand();
         UpdateCommand();
     }
 
@@ -150,6 +155,18 @@ internal sealed class GuiForm : Form
         Row(p, "クリックの色", color, Hint("FF0000 の形も可"));
         Row(p, "保存先", output, Browse(output, save: true));
         Row(p, "", yes);
+    }
+
+    void ControlPage()
+    {
+        var pause = new RadioButton { Text = "一時停止", AutoSize = true, Checked = true };
+        var resume = new RadioButton { Text = "再開", AutoSize = true };
+        var stop = new RadioButton { Text = "停止して保存", AutoSize = true };
+        var p = Page("録画中の操作", () => [pause.Checked ? "pause" : resume.Checked ? "resume" : "stop"]);
+        Row(p, "録画中の動画を", pause);
+        Row(p, "", resume);
+        Row(p, "", stop);
+        Row(p, "", Hint("録画とは別のターミナルで実行します"));
     }
 
     void CutPage()
@@ -292,8 +309,16 @@ internal sealed class GuiForm : Form
         try
         {
             _args = _builders[Math.Max(0, _tabs.SelectedIndex)](); // 表示前は -1
-            _command.Text = _powerShell.Checked ? CommandLine.ForPowerShell(Exe, _args) : CommandLine.ForCmd(Exe, _args);
-            if (_running == null) Status("");
+            // 録画中の操作は何も表示せずすぐ終わるので、ISEの中でもそのまま実行できる
+            bool window = _ise.Checked && _args[0] is not ("pause" or "resume" or "stop");
+            Enable(window, _hidden);
+            bool hidden = window && _hidden.Checked;
+            _command.Text = window ? CommandLine.ForIse(Exe, _args, hidden)
+                : _cmd.Checked ? CommandLine.ForCmd(Exe, _args)
+                : CommandLine.ForPowerShell(Exe, _args);
+            if (_running == null) Status(!hidden ? "" : _args[0] == "record"
+                ? "失敗しても表示されません。録画は「録画中の操作」の停止コマンドで止めます。"
+                : "失敗しても表示されません。保存先のファイルで確認してください。");
         }
         catch (ToolException e)
         {

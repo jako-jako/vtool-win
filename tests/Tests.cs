@@ -187,5 +187,12 @@ Test("コマンド: PowerShellとコマンドプロンプトの引用符", () =>
     Eq(@"C:\vtool.exe cut ""C:\My Videos\a.mp4"" --region ""0,0,640,360"" 日本語.mp4 ""it's $5.mp4"" -y", CommandLine.ForCmd(@"C:\vtool.exe", a));
 });
 
+Test("コマンド: PowerShell ISEの引用符", () =>
+{
+    string[] a = ["cut", @"C:\My Videos\a.mp4", "--region", "0,0,640,360", "日本語.mp4", "it's $5.mp4", "-y"];
+    Eq(@"Start-Process 'C:\It''s App\vtool.exe' -ArgumentList 'cut ""C:\My Videos\a.mp4"" --region ""0,0,640,360"" 日本語.mp4 ""it''s $5.mp4"" -y'", CommandLine.ForIse(@"C:\It's App\vtool.exe", a));
+    Eq(@"Start-Process 'C:\vtool.exe' -ArgumentList 'record a.mp4' -WindowStyle Hidden", CommandLine.ForIse(@"C:\vtool.exe", ["record", "a.mp4"], hidden: true));
+});
+
 Console.WriteLine($"\n成功 {passed} / 失敗 {failed}");
 return failed == 0 ? 0 : 1;

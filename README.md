@@ -6,6 +6,7 @@ Windows標準の機能だけで動く、画面録画・結合・分割・字幕�
 
 - Windows 10 (2004以降) または Windows 11。N エディションは Media Feature Pack も必要
 - インストールは不要です。`vtool.exe` 1個をコピーするだけで使えます (Windowsに入っている .NET Framework 4.8 で動きます)
+- ダウンロードした `vtool.exe` を起動すると「発行元を確認できませんでした」と警告が出ることがあります。署名を付けていないためです。入手元を確かめたうえで、PowerShellで `Unblock-File vtool.exe` を1回実行すると出なくなります
 
 ## ビルド
 
@@ -43,6 +44,14 @@ vtool subs in.mp4 ja.srt out.mp4 --size 5          文字サイズは動画の�
 ```
 
 録画中は `p` で一時停止と再開、`q` か `Ctrl+C` で停止します。一時停止していた時間は動画に入らず、`--time` にも数えません。同時に録画できるのは1つだけです。
+
+PowerShell ISE で直接実行すると、メッセージが赤字になって文字化けし、`p` や `q` も効きません。次のように別のウィンドウで起動してください。`vtool gui` で「PowerShell ISE用」を選ぶと、この形のコマンドを作れます。
+
+```
+Start-Process 'C:\tools\vtool.exe' -ArgumentList 'record out.mp4 --time 0:30'
+```
+
+末尾に `-WindowStyle Hidden` を付けると、黒い画面を出さずに録画します (`vtool gui` では「黒い画面を隠す」)。`p` と `q` は使えないので、`vtool pause` / `resume` / `stop` で操作します。失敗しても何も表示されません。
 
 `--click` の色は、省略すると左クリックが橙、右クリックが青です。`--click-color` には `red` `orange` `yellow` `green` `blue` `purple` `pink` `white` `black` か、`FF0000` のような値を指定します。録画にだけ描かれ、実際の画面には出ません。
 

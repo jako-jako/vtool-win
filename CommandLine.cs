@@ -13,6 +13,10 @@ public static class CommandLine
         return string.Join(" ", args.Select(a => Plain(a) ? a : Single(a)).Prepend(head));
     }
 
+    /// <summary>PowerShell ISE用。ISEの中では表示が乱れ、キー操作も届かないので、別のウィンドウで起動する</summary>
+    public static string ForIse(string exe, IEnumerable<string> args, bool hidden = false) =>
+        $"Start-Process {Single(exe)} -ArgumentList {Single(string.Join(" ", args.Select(Double)))}{(hidden ? " -WindowStyle Hidden" : "")}";
+
     /// <summary>コマンドプロンプト用。プロセスの起動にもこの形を使う</summary>
     public static string ForCmd(string exe, IEnumerable<string> args) => string.Join(" ", args.Prepend(exe).Select(Double));
 
