@@ -70,8 +70,11 @@ $script:cues = @()
 function Say($text) { $script:cues += [pscustomobject]@{ At = $clock.Elapsed.TotalSeconds + $offset; Text = $text } }
 function T($sec) { [TimeSpan]::FromSeconds([Math]::Max(0, $sec)).ToString('hh\:mm\:ss\,fff') }
 
-# 録画を始め、始まるまで待つ
-Start-Process $vtool -ArgumentList "record `"$dir\raw.mp4`" --monitor 1 -y" -WindowStyle Hidden
+# 前の録画が残っていれば、止めて保存する (なければ「録画中のvtoolがありません」と出るだけ)
+& $vtool stop
+
+# 録画を始め、始まるまで待つ。--time は、止められなかったときのための上限
+Start-Process $vtool -ArgumentList "record `"$dir\raw.mp4`" --monitor 1 --time 10:00 -y" -WindowStyle Hidden
 $h = $null; $wait = [Diagnostics.Stopwatch]::StartNew()
 while (-not [Threading.EventWaitHandle]::TryOpenExisting('Local\vtool-record-stop', [ref]$h)) {
     if ($wait.Elapsed.TotalSeconds -gt 10) { throw '録画を開始できませんでした' }
@@ -106,6 +109,7 @@ $srt | Set-Content "$dir\captions.srt" -Encoding UTF8
 ```
 
 - 字幕は、次の `Say` まで表示されます
+- 操作が10分を超えるときは、`--time` の値を延ばしてください。スクリプトが固まっても、この時間で録画が止まり、動画が保存されます
 - 文言だけを直すときは、`captions.srt` を編集して最後の `subs` の行だけを実行します。録画し直す必要はありません
 - スクリプトは「UTF-8 (BOM付き)」で保存し、PowerShell ISE ではなく通常のPowerShellで実行してください。BOMがないと、Windows PowerShell 5.1 では日本語が文字化けします
 - `-y` を付けているので、同じ名前の動画は上書きされます
